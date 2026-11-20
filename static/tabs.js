@@ -12,7 +12,8 @@ function openTab(evt, name) {
     evt.currentTarget.className += " active";
 }
 
-function createChannel(tab, label, fader_id, enable_id) {
+// eq: EQ target dot path (e.g. "Channel.CH1"), or undefined for strips without an EQ
+function createChannel(tab, label, fader_id, enable_id, eq) {
     const template = document.querySelector("#channel-template");
     const clone = template.content.cloneNode(true);
     let channel = clone.querySelector(".channel");
@@ -21,7 +22,12 @@ function createChannel(tab, label, fader_id, enable_id) {
     if (enable_id) {
         channel.querySelector(".enable").id = enable_id;
     } else {
-        channel.querySelector(".enable").remove();
+        channel.querySelector(".on-btn").remove();
+    }
+
+    if (eq) {
+        const title = /^\d/.test(label) ? `CH ${label}` : label;
+        channel.querySelector(".eq-slot").appendChild(createEqThumb(eq, title));
     }
 
     if (tab !== "#home") {
@@ -35,36 +41,36 @@ function createChannel(tab, label, fader_id, enable_id) {
     return channel;
 }
 
-function populateTab(tab, bus_id) {
+function createMaster(tab, label, bus_id) {
+    let master = createChannel(tab, label, `BusMaster.${bus_id}`, `BusEnable.${bus_id}`, `Bus.${bus_id}`);
+    master.classList.add("master");
+    master.querySelectorAll(".knob-wrapper").forEach((e) => e.remove());
+    return master;
+}
+
+function populateTab(tab, bus_id, label) {
     for (let chan = 1; chan <= 12; chan++) {
         createChannel(tab, chan, `BusSend.${bus_id}.CH${chan}`);
     }
     createChannel(tab, "13/14", `BusSend.${bus_id}.CH1314`);
     createChannel(tab, "15/16", `BusSend.${bus_id}.CH1516`);
-    let master = createChannel(tab, "Master", `BusMaster.${bus_id}`, `BusEnable.${bus_id}`);
-    master.querySelector(".fader").className += " master";
+    createMaster(tab, label, bus_id);
 }
 
 // Generate Home controls
-for (let chan = 1; chan <= 12; chan++) {
-    let channel = createChannel("#home", chan, `BusSend.StereoOut.CH${chan}`, `ChannelEnable.CH${chan}`);
-    channel.querySelector(".effect1-knob").id = `BusSend.Effect1.CH${chan}`;
-    channel.querySelector(".effect2-knob").id = `BusSend.Effect2.CH${chan}`;
+const homeChannels = [];
+for (let chan = 1; chan <= 12; chan++) homeChannels.push([`${chan}`, `CH${chan}`]);
+homeChannels.push(["13/14", "CH1314"], ["15/16", "CH1516"]);
+
+for (const [label, id] of homeChannels) {
+    let channel = createChannel("#home", label, `BusSend.StereoOut.${id}`, `ChannelEnable.${id}`, `Channel.${id}`);
+    channel.querySelector(".effect1-knob").id = `BusSend.Effect1.${id}`;
+    channel.querySelector(".effect2-knob").id = `BusSend.Effect2.${id}`;
 }
-let channel1314 = createChannel("#home", "13/14", "BusSend.StereoOut.CH1314", "ChannelEnable.CH1314");
-channel1314.querySelector(".effect1-knob").id = `BusSend.Effect1.CH1314`;
-channel1314.querySelector(".effect2-knob").id = `BusSend.Effect2.CH1314`;
-
-let channel1516 = createChannel("#home", "15/16", "BusSend.StereoOut.CH1516", "ChannelEnable.CH1516");
-channel1516.querySelector(".effect1-knob").id = `BusSend.Effect1.CH1516`;
-channel1516.querySelector(".effect2-knob").id = `BusSend.Effect2.CH1516`;
-
-let master = createChannel("#home", "Master", "BusMaster.StereoOut", "BusEnable.StereoOut");
-master.querySelector(".fader").className += " master";
-master.querySelectorAll(".knob-wrapper").forEach((e) => {e.remove()});
+createMaster("#home", "Stereo", "StereoOut");
 
 // Generate the rest
-populateTab("#aux1", "Aux1");
-populateTab("#aux2", "Aux2");
-populateTab("#aux3", "Aux3");
-populateTab("#aux4", "Aux4");
+populateTab("#aux1", "Aux1", "Aux 1");
+populateTab("#aux2", "Aux2", "Aux 2");
+populateTab("#aux3", "Aux3", "Aux 3");
+populateTab("#aux4", "Aux4", "Aux 4");

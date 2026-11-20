@@ -4,10 +4,10 @@
 	 viewBox="0 0 56 242" style="enable-background:new 0 0 56 242;" xml:space="preserve">
 <style type="text/css">
 	.fader_tick{
-		fill:#4E4E4E;
+		fill:#6E7581;
 	}
 	.fader_text{
-		fill:#4E4E4E;
+		fill:#6E7581;
 		font-family: "Helvetica Neue", Helvetica, Arial, "Lucida Grande", sans-serif;
 	  font-style: normal;
 	  font-variant: normal;

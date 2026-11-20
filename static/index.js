@@ -1,36 +1,23 @@
 
 const uid = Math.floor(Math.random() * 1000000).toString();
 
+// structuredClone so object init values (e.g. EqSpecial) are not shared between channels
 class Busses {
     constructor(initValue) {
-        this.StereoOut = initValue;
-        this.Aux1 = initValue;
-        this.Aux2 = initValue;
-        this.Aux3 = initValue;
-        this.Aux4 = initValue;
-        this.Effect1 = initValue;
-        this.Effect2 = initValue;
+        for (const key of ["StereoOut", "Aux1", "Aux2", "Aux3", "Aux4", "Effect1", "Effect2"]) {
+            this[key] = structuredClone(initValue);
+        }
     }
 }
 
 class Channels {
     constructor(initValue, hasReturn1 = true, hasReturn2 = true) {
-        this.CH1 = initValue;
-        this.CH2 = initValue;
-        this.CH3 = initValue;
-        this.CH4 = initValue;
-        this.CH5 = initValue;
-        this.CH6 = initValue;
-        this.CH7 = initValue;
-        this.CH8 = initValue;
-        this.CH9 = initValue;
-        this.CH10 = initValue;
-        this.CH11 = initValue;
-        this.CH12 = initValue;
-        this.CH1314 = initValue;
-        this.CH1516 = initValue;
-        if (hasReturn1) this.Return1 = initValue;
-        if (hasReturn2) this.Return2 = initValue;
+        const keys = ["CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7", "CH8", "CH9", "CH10", "CH11", "CH12", "CH1314", "CH1516"];
+        if (hasReturn1) keys.push("Return1");
+        if (hasReturn2) keys.push("Return2");
+        for (const key of keys) {
+            this[key] = structuredClone(initValue);
+        }
     }
 }
 
@@ -62,10 +49,10 @@ let mixerState = {
             High:  new EqChannels(0)
         },
         G: {
-            Low:   new EqChannels(0),
-            LoMid: new EqChannels(0),
-            HiMid: new EqChannels(0),
-            High:  new EqChannels(0)
+            Low:   new EqChannels(0x24), // 0 dB
+            LoMid: new EqChannels(0x24),
+            HiMid: new EqChannels(0x24),
+            High:  new EqChannels(0x24)
         },
         Q: {
             Low:   new EqChannels(0),
@@ -117,6 +104,11 @@ function updateState(obj) {
     let path = [];
     getFirstKey(obj.control, path);
     index(mixerState, path, obj.value);
+    stateChanged(path);
+}
+
+function stateChanged(path) {
+    if (typeof onMixerStateChanged === "function") onMixerStateChanged(path);
 }
 
 // Called by SSE
@@ -159,12 +151,13 @@ function updateControl(obj) {
             control.checked = obj.value;
         } else {
             control.value = obj.value;
-            control.redraw();
+            control.redraw?.();
         }
-        updateState(obj);
-    } else {
+    } else if (!dot.startsWith("Eq")) {
+        // EQ controls only exist while their dialog is open
         console.warn("Control not found: " + JSON.stringify(obj.control));
     }
+    updateState(obj);
 }
 
 // Called by control
@@ -201,26 +194,9 @@ function updateSpecial(controlDot, enablePOST) {
     }
 
     index(mixerState, path.slice(0, 4), mode); // Update mixerState
+    stateChanged(path.slice(0, 4));
 
     let QControlPath = `EqControl.Q.${band}.${path.slice(1, 3).join('.')}`;
-    let QControl = document.getElementById(QControlPath);
-    let GControl = document.getElementById(`EqControl.G.${band}.${path.slice(1, 3).join('.')}`);
-
-    if (!QControl || !GControl) return;
-
-    if (mode === "Normal") {
-        QControl.removeAttribute("disabled");
-    } else {
-        QControl.setAttribute("disabled", "");
-    }
-
-    if (mode === "Filter") {
-        GControl.setAttribute("min", "35");
-        GControl.setAttribute("max", "36");
-    } else {
-        GControl.setAttribute("min", "0");
-        GControl.setAttribute("max", "72");
-    }
 
     if (!enablePOST) return;
 
@@ -234,9 +210,9 @@ function updateSpecial(controlDot, enablePOST) {
     } else if (band === "High" && mode === "Shelf") {
         obj.value = 0x2A;
     } else if (band === "Low" && mode === "Filter") {
-        obj.value = 0x2B;
+        obj.value = 0x2C; // HPF
     } else if (band === "High" && mode === "Filter") {
-        obj.value = 0x2C;
+        obj.value = 0x2B; // LPF
     } else {
         obj.value = index(mixerState, QControlPath.split('.'));
     }
@@ -276,6 +252,16 @@ function initControls() {
 window.onload = initControls;
 
 const evtSource = new EventSource("/events");
+
+function setConnected(connected) {
+    const status = document.getElementById("status");
+    if (!status) return;
+    status.classList.toggle("connected", connected);
+    status.textContent = connected ? "Connected" : "Offline";
+}
+evtSource.onopen = () => setConnected(true);
+evtSource.onerror = () => setConnected(false);
+
 evtSource.onmessage = (event) => {
 
     let data;
