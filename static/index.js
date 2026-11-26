@@ -41,6 +41,11 @@ let mixerState = {
     BusMaster: new Busses(0),
     ChannelEnable: new Channels(false),
     BusEnable: new Busses(false),
+    // Aux send pre/post fader: true = PRE
+    Aux1PrePost: new Channels(false, false, false),
+    Aux2PrePost: new Channels(false, false, false),
+    Aux3PrePost: new Channels(false, false, false),
+    Aux4PrePost: new Channels(false, false, false),
     EqControl: {
         F: {
             Low:   new EqChannels(0),
@@ -67,6 +72,14 @@ let mixerState = {
         High: "Normal"
     }),
     DynEnable: new EqChannels(false),
+    // 0x00..0x20, centre 0x10
+    Pan: Object.fromEntries([
+        "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7", "CH8", "CH9", "CH10", "CH11", "CH12",
+        "CH13", "CH14", "CH15", "CH16",
+        "Return1L", "Return1R", "Return2L", "Return2R",
+        "Bus1", "Bus2", "Bus3", "Bus4",
+        "Master",
+    ].map((key) => [key, 0x10])),
 };
 
 // Convert path to object
@@ -107,8 +120,11 @@ function updateState(obj) {
     stateChanged(path);
 }
 
+// Called with the changed mixerState path; UI modules register here to keep their displays in sync
+const stateListeners = [];
+
 function stateChanged(path) {
-    if (typeof onMixerStateChanged === "function") onMixerStateChanged(path);
+    for (const listener of stateListeners) listener(path);
 }
 
 // Called by SSE
@@ -153,8 +169,8 @@ function updateControl(obj) {
             control.value = obj.value;
             control.redraw?.();
         }
-    } else if (!dot.startsWith("Eq")) {
-        // EQ controls only exist while their dialog is open
+    } else if (!dot.startsWith("Eq") && !dot.startsWith("Pan.")) {
+        // EQ controls only exist while their dialog is open, and stereo pan knobs have no id
         console.warn("Control not found: " + JSON.stringify(obj.control));
     }
     updateState(obj);
@@ -229,6 +245,8 @@ function updateSpecial(controlDot, enablePOST) {
 
 function initControls() {
     for (let control of document.querySelectorAll("input")) {
+        // Controls that bring their own handler (EQ dialog, pan knobs) keep it
+        if (control.hasAttribute("oninput")) continue;
 
         if (control.type === "range") {
             control.setAttribute("oninput", "postValue(this.id,parseInt(this.value),'/u7')");

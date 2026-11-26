@@ -1,4 +1,4 @@
-use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus};
+use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus, Pan};
 use crate::STATE_MAP;
 
 pub fn init_state_map() {
@@ -66,4 +66,20 @@ pub fn init_state_map() {
     map.insert(0x24, Address::BusMaster(Bus::StereoOut));
     map.insert(0x25, Address::BusMaster(Bus::Effect1));
     map.insert(0x26, Address::BusMaster(Bus::Effect2));
+
+    // Panning
+    let ch1_12 = [Pan::CH1, Pan::CH2, Pan::CH3, Pan::CH4, Pan::CH5, Pan::CH6,
+        Pan::CH7, Pan::CH8, Pan::CH9, Pan::CH10, Pan::CH11, Pan::CH12];
+    for (i, pan) in ch1_12.into_iter().enumerate() {
+        map.insert(0x360 + i as u16, Address::Pan(pan));
+    }
+
+    let rest = [Pan::CH13, Pan::CH14, Pan::CH15, Pan::CH16,
+        Pan::Return1L, Pan::Return1R, Pan::Return2L, Pan::Return2R,
+        Pan::Bus1, Pan::Bus2, Pan::Bus3, Pan::Bus4];
+    for (i, pan) in rest.into_iter().enumerate() {
+        map.insert(0x374 + i as u16, Address::Pan(pan));
+    }
+
+    map.insert(0x3B0, Address::Pan(Pan::Master));
 }

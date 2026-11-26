@@ -19,6 +19,7 @@ pub enum Address {
     BusSend(BusSend),
     BusMaster(Bus),
     EqControl(EqKnob),
+    Pan(Pan)
 }
 
 #[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
@@ -133,18 +134,36 @@ impl Channel {
     }
 }
 
+// One pan per mono signal: stereo channels and returns are panned per side
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+pub enum Pan {
+    CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10, CH11, CH12,
+    CH13, CH14, CH15, CH16,
+    Return1L, Return1R, Return2L, Return2R,
+    Bus1, Bus2, Bus3, Bus4,
+    Master,
+}
+
 #[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
 pub enum BitControl {
     ChannelEnable(Channel),
     BusEnable(Bus),
     EqEnable(EqChannel),
     DynEnable(EqChannel),
+    Aux1PrePost(Channel),
+    Aux2PrePost(Channel),
+    Aux3PrePost(Channel),
+    Aux4PrePost(Channel)
 }
 impl BitControl {
     pub fn to_address(&self) -> (u16, u8) {
         match self {
 
             Self::ChannelEnable(c) |
+            Self::Aux1PrePost(c) |
+            Self::Aux2PrePost(c) |
+            Self::Aux3PrePost(c) |
+            Self::Aux4PrePost(c) |
             Self::EqEnable(EqChannel::Channel(c)) |
             Self::DynEnable(EqChannel::Channel(c)) => {
                 let (offset, channel_bits) = match c {
@@ -169,6 +188,10 @@ impl BitControl {
                     Self::ChannelEnable(_) => (offset + 0x0B0, channel_bits),
                     Self::EqEnable(EqChannel::Channel(_)) => (offset + 0x11C, channel_bits),
                     Self::DynEnable(EqChannel::Channel(_)) => (offset + 0x258, channel_bits),
+                    Self::Aux1PrePost(_) => (offset + 0x0B8, channel_bits),
+                    Self::Aux2PrePost(_) => (offset + 0x0BA, channel_bits),
+                    Self::Aux3PrePost(_) => (offset + 0x0BC, channel_bits),
+                    Self::Aux4PrePost(_) => (offset + 0x0BE, channel_bits),
                     _ => unreachable!(),
                 }
             },
@@ -211,6 +234,7 @@ impl BitControl {
 
         let offset = match address.0 {
             0x0B0..=0x0B4 => 0x0B0,
+            0x0B8..=0x0BF => address.0 & !1,
             0x11C..=0x11F => 0x11C,
             0x258..=0x25A => 0x258,
             _ => return None,
@@ -241,6 +265,10 @@ impl BitControl {
                 0x0B0 => Some(Self::ChannelEnable(channel.unwrap())),
                 0x11C => Some(Self::EqEnable(EqChannel::Channel(channel.unwrap()))),
                 0x258 => Some(Self::DynEnable(EqChannel::Channel(channel.unwrap()))),
+                0x0B8 => Some(Self::Aux1PrePost(channel.unwrap())),
+                0x0BA => Some(Self::Aux2PrePost(channel.unwrap())),
+                0x0BC => Some(Self::Aux3PrePost(channel.unwrap())),
+                0x0BE => Some(Self::Aux4PrePost(channel.unwrap())),
                 _ => unreachable!(),
             };
         }

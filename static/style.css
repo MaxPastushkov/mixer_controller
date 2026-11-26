@@ -118,7 +118,7 @@ html, body {
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    padding: 8px 6px 12px;
+    padding: 8px 3px 12px;
     background: var(--strip);
     border: 1px solid var(--edge);
     border-radius: 10px;
@@ -154,6 +154,18 @@ html, body {
     font-weight: 600;
     letter-spacing: .06em;
     color: var(--muted);
+}
+
+.pan-pair {
+    display: flex;
+    gap: 4px;
+}
+
+.pan-readout {
+    min-width: 24px;
+    text-align: center;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
 }
 
 .input-knob {
@@ -197,6 +209,28 @@ html, body {
     box-shadow: 0 0 10px rgba(61, 220, 132, .45);
 }
 
+.prepost-btn span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #04172c;
+    box-shadow: 0 0 10px rgba(78, 161, 255, .35);
+}
+
+.prepost-btn span::after {
+    content: "POST";
+}
+
+.prepost-btn input:checked + span::after {
+    content: "PRE";
+}
+
+.prepost-btn input:checked + span {
+    background: #f2c94c;
+    border-color: #f2c94c;
+    color: #2b2105;
+    box-shadow: 0 0 10px rgba(242, 201, 76, .4);
+}
+
 .on-btn input:focus-visible + span {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -209,12 +243,45 @@ html, body {
     display: flex;
     justify-content: center;
     align-items: center;
-    background: url('fader-ticks.svg') center / 56px 242px no-repeat;
+    background: var(--fader-scale) center / 60px 242px no-repeat;
 }
 
 .fader {
     box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px rgba(0, 0, 0, .8);
     cursor: ns-resize;
+}
+
+/* input-knobs focuses the control on every click, so a focus ring would stick after each drag */
+.fader:focus,
+.input-knob:focus {
+    outline: none;
+}
+
+.fader-db {
+    width: 54px;
+    margin-top: -4px;
+    padding: 3px 0;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: var(--slot);
+    color: var(--text);
+    text-align: center;
+    font: 600 11px/1.2 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+}
+
+.fader-db:hover {
+    border-color: var(--edge);
+}
+
+.fader-db:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.master .fader-db {
+    color: var(--master);
 }
 
 .master .fader {

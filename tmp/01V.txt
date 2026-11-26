@@ -23,6 +23,18 @@ F0 43 10 3E 04 [DATA] F7
                   = 0x34 for Bus ST 1-4 (000-011) + Master (111)
         - [ID] = Channel(3 bits) | (0b1000 * on)
         
+    - AUX PRE/POST: 40 01 [GROUP] [ID]
+        - [GROUP] = [OFFSET] + [CHAN]
+        - [OFFSET] = 0x38 for Aux 1
+                   = 0x3A for Aux 2
+                   = 0x3C for Aux 3
+                   = 0x3E for Aux 4
+        - [CHAN] = 0 + Chan. 1-8 (000-111)
+                   1 + Chan. 9-15/16 (000-101)
+        - [CHAN] = 0x38 for Aux 1, Chan. 1-8 (000-111)
+                  = 0x39 for Au
+        - [ID] = Channel(3 bits) | (0b1000 * PRE)
+        
     - SOLO: 43 00 [GROUP] [ID]
         - [GROUP] = 0x64 for Chan. 1-8 (000-111)
                   = 0x65 for Chan. 9-15/16 (000-101) + Eff. Returns (110-111)

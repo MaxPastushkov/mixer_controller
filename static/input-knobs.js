@@ -147,8 +147,10 @@ input[type=checkbox].input-switch:checked,input[type=radio].input-switch:checked
         }
         else{
           ik.itype="v";
+          // data-knob-height: height of the data-src knob image as drawn (defaults to a square knob)
+          ik.knobh=+el.getAttribute("data-knob-height")||w;
           ik.sensex=Infinity;
-          ik.sensey=h-w;
+          ik.sensey=h-ik.knobh;
           el.style.backgroundSize="100% auto";
         }
       }
@@ -306,7 +308,7 @@ input[type=checkbox].input-switch:checked,input[type=radio].input-switch:checked
             el.style.backgroundPosition=((w-h)*v)+"px 0px";
             break;
           case "v":
-            el.style.backgroundPosition="0px "+(h-w)*(1-v)+"px";
+            el.style.backgroundPosition="0px "+(h-ik.knobh)*(1-v)+"px";
             break;
           }
         }

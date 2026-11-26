@@ -38,24 +38,35 @@
             <div class="channel">
                 <div class="channel-label"></div>
 
-                <label class="knob-wrapper single">
+                <label class="knob-wrapper fx single">
                     <input type="range" min="0" max="127" value="0" class="input-knob effect2-knob" data-diameter="30">
                     <span>FX 2</span>
                 </label>
-                <label class="knob-wrapper single">
+                <label class="knob-wrapper fx single">
                     <input type="range" min="0" max="127" value="0" class="input-knob effect1-knob" data-diameter="30">
                     <span>FX 1</span>
                 </label>
 
                 <div class="eq-slot"></div>
 
+                <label class="knob-wrapper pan single">
+                    <input type="range" min="0" max="32" value="16" class="input-knob pan-knob" data-diameter="30" data-fgcolor="#4ea1ff" oninput="onPanInput(this)">
+                    <span class="pan-readout">C</span>
+                </label>
+
+                <label class="on-btn prepost-btn" title="Send taken before (PRE) or after (POST) the channel fader">
+                    <input type="checkbox" class="prepost" />
+                    <span></span>
+                </label>
+
                 <label class="on-btn">
                     <input type="checkbox" class="enable" />
                     <span>ON</span>
                 </label>
                 <div class="fader-wrapper">
-                    <input type="range" min="0" max="127" value="0" class="fader input-slider" data-height="242" data-width="20" data-src="fader-cap.png" data-bgcolor="#0a0b0d" />
+                    <input type="range" min="0" max="127" value="0" class="fader input-slider" data-height="242" data-width="20" data-knob-height="36.36" data-src="fader-cap.png" data-bgcolor="#0a0b0d" />
                 </div>
+                <input type="text" class="fader-db" inputmode="decimal" spellcheck="false" autocomplete="off" />
             </div>
         </template>
 

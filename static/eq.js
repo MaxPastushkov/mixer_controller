@@ -546,4 +546,5 @@ function onMixerStateChanged(path) {
     }
 }
 
+stateListeners.push(onMixerStateChanged);
 buildEqDialog();

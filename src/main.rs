@@ -18,6 +18,7 @@ const MIDI_PORT: usize = 1;
 static STATE_MAP: LazyLock<Mutex<BiHashMap<u16, Address>>> = LazyLock::new(|| Mutex::new(BiHashMap::new()));
 
 fn send_midi_data(data: &[u8]) {
+    println!("Sending MIDI Data: {:02X?}", data );
     let midi_out = MidiOutput::new("midir").unwrap();
     let out_port = &midi_out.ports()[MIDI_PORT];
     let mut conn_out = midi_out.connect(&out_port, "midir-test").unwrap();
@@ -86,6 +87,14 @@ async fn main() -> std::io::Result<()> {
     init_state_map();
 
     let midi_in = MidiInput::new("midir").unwrap();
+    println!("Available devices:");
+    for (i, port) in midi_in.ports().iter().enumerate() {
+        if let Ok(name) = midi_in.port_name(port) {
+            println!("\t{}: {}", i, name);
+            }
+    }
+
+    println!("Choosing port {}", MIDI_PORT);
     let in_port = &midi_in.ports()[MIDI_PORT];
 
     let broadcaster_ptr = Arc::clone(&broadcaster);
@@ -101,7 +110,7 @@ async fn main() -> std::io::Result<()> {
                 let output = match message[5] {
                     0x10 => {
                         let addr: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
-                        let control: Address = *STATE_MAP.lock().unwrap().get_by_left(&addr).unwrap();
+                        let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
                         let obj = U7ControlVal {
                             control,
                             value: message[8],
@@ -113,8 +122,9 @@ async fn main() -> std::io::Result<()> {
                         let group: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
                         let bits: u8 = message[8] & 0b0111;
                         let value: bool = (message[8] & 0b1000) > 0;
+                        let Some(control) = BitControl::from_address((group, bits)) else { return };
                         let obj = BitControlVal {
-                            control: BitControl::from_address((group, bits)).unwrap(),
+                            control,
                             value,
                             client_id: String::new(),
                         };
@@ -125,7 +135,7 @@ async fn main() -> std::io::Result<()> {
 
                 executor::block_on(broadcaster_ptr.broadcast(output.as_str()));
 
-            } else if message.len() >= 30 && message[3] == 0x7E && message[14] == 0x4D {
+            } else if message.len() >= 32 && message[3] == 0x7E && message[14] == 0x4D {
                 // Response from bulk scene data
                 for i in 0..(message.len()-32)/2 {
 
@@ -163,7 +173,7 @@ async fn main() -> std::io::Result<()> {
                     let output = match message[5] {
                         0x10 => {
                             let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16);
-                            let control: Address = *STATE_MAP.lock().unwrap().get_by_left(&addr).unwrap();
+                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { continue };
                             let obj = U7ControlVal {
                                 control,
                                 value: message[i + 8],
