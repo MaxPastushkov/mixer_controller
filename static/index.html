@@ -22,6 +22,7 @@
                 <button class="tab-links" onclick="openTab(event, 'aux2')">Aux 2</button>
                 <button class="tab-links" onclick="openTab(event, 'aux3')">Aux 3</button>
                 <button class="tab-links" onclick="openTab(event, 'aux4')">Aux 4</button>
+                <button class="tab-links" onclick="openTab(event, 'effects')">Effects</button>
             </nav>
             <div id="status" class="status">Offline</div>
         </header>
@@ -32,6 +33,7 @@
             <div id="aux2" class="tab-content"></div>
             <div id="aux3" class="tab-content"></div>
             <div id="aux4" class="tab-content"></div>
+            <div id="effects" class="tab-content"></div>
         </main>
 
         <template id="channel-template">
@@ -48,6 +50,7 @@
                 </label>
 
                 <div class="eq-slot"></div>
+                <div class="dyn-slot"></div>
 
                 <label class="knob-wrapper pan single">
                     <input type="range" min="0" max="32" value="16" class="input-knob pan-knob" data-diameter="30" data-fgcolor="#4ea1ff" oninput="onPanInput(this)">
@@ -71,6 +74,7 @@
         </template>
 
         <script src="eq.js"></script>
+        <script src="dyn.js"></script>
         <script src="tabs.js"></script>
         <script>document.getElementById("defaultOpen").click()</script>
     </body>

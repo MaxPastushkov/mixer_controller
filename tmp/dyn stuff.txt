@@ -6,3 +6,74 @@ Address for CH1: 0x26A
 03 => Expand
 04 => Compand-H
 05 => Compand-S
+
+[CHAN]: Count 1-15/16, Aux 1-4, Master
+
+Threshold:
+    Value = 0x00-0x36 (-54dB - 0dB)
+    Addr = [CHAN] + 0x2A6
+
+Attack:
+    Value = 0x00-0x78 (0ms - 120ms)
+    Addr = [CHAN] + 0x2BA
+
+Out Gain (C, E, C-H, C-S) / Range (G/D):
+    Out Gain Value = 0x00-0x24 (0dB - 18dB)
+    Range Value = 0x00-0x46 (-70dB - 0dB)
+    Addr = [CHAN] + 0x2CE
+
+Release (C, E, C-H, C-S) / Decay (G/D):
+    Values = 0x00-0x9F (6ms - 46s)
+    Addr = [CHAN] + 0x2E2
+
+Knee (C, E) / Hold (G, D) / Width (C-H, C-S):
+    Knee Value = 0x00-0x05 (hard, 1, 2, 3, 4, 5)
+    Hold Value = 0x00-0xD7 (0.02ms - 2.13s)
+    Width Value = 0x00-0x59 (1dB - 90dB)
+    Addr = [CHAN] + 0x292
+
+Ratio (C, E, C-H, C-S):
+    Value = 0x00-0x0F ([1,1.1,1.3,1.5,1.7,2,2.5,3,3.5,4,5,6,8,10,20,inf]:1)
+    Addr = [CHAN] + 0x27E
+
+Presets:
+0.  Comp (Comp)
+1.  Gate (Gate)
+3.  Expand (Expand)
+4.  Ducking (Ducking)
+5.  Compander(H) (Compand-H)
+6.  Compander(S) (Compand-S)
+7.  A.Dr.BD (Comp)
+8.  A.Dr.BD (Gate)
+9.  A.Dr.BD (Compand-H)
+10. A.Dr.SN (Comp)
+11. A.Dr.SN (Expand)
+12. A.Dr.SN (Gate)
+13. A.Dr.SN (Compand-S)
+14. A.Dr.Tom (Expand)
+15. A.Dr.OverTop (Compand-S)
+16. E.B.Finger (Comp)
+17. E.B.Slap (Comp)
+18. Syn.Bass (Comp)
+19. Piano1 (Comp)
+20. Piano2 (Comp)
+21. E.Guitar (Comp)
+22. A.Guitar (Comp)
+23. Strings1 (Comp)
+24. Strings2 (Comp)
+25. Strings3 (Comp)
+26. BrassSection (Comp)
+27. Syn.Pad (Comp)
+28. SamplingPerc (Compand-S)
+29. Sampling BD (Comp)
+30. Sampling SN (Comp)
+31. Hip Comp (Compand-S)
+32. Solo Vocal1 (Comp)
+33. Solo Vocal2 (Comp)
+34. Chorus (Comp)
+35. Click Erase (Expand)
+36. Announcer (Compand-H)
+37. Limiter1 (Compand-S)
+38. Limiter2 (Comp)
+39. Total Comp1 (Comp)
+40. Total Comp2 (Comp)

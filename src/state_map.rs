@@ -1,4 +1,4 @@
-use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus, Pan};
+use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus, Pan, DynSlot};
 use crate::STATE_MAP;
 
 pub fn init_state_map() {
@@ -6,8 +6,10 @@ pub fn init_state_map() {
     let mut map = STATE_MAP.lock().unwrap();
 
     for i in 0u8..=15 {
+        // Master bus sends
         map.insert((0x0C + i) as u16, Address::BusSend(BusSend::StereoOut(Channel::from_u8(i).unwrap())));
 
+        // Aux and FX bus sends
         if i <= Channel::CH12 as u8 {
             // Channels 1-12 for effects are normal, the rest are not
             map.insert((0x57 + i) as u16, Address::BusSend(BusSend::Effect1(Channel::from_u8(i).unwrap())));
@@ -73,13 +75,31 @@ pub fn init_state_map() {
     for (i, pan) in ch1_12.into_iter().enumerate() {
         map.insert(0x360 + i as u16, Address::Pan(pan));
     }
-
     let rest = [Pan::CH13, Pan::CH14, Pan::CH15, Pan::CH16,
         Pan::Return1L, Pan::Return1R, Pan::Return2L, Pan::Return2R,
-        Pan::Bus1, Pan::Bus2, Pan::Bus3, Pan::Bus4];
+        Pan::Aux1, Pan::Aux2, Pan::Aux3, Pan::Aux4];
     for (i, pan) in rest.into_iter().enumerate() {
         map.insert(0x374 + i as u16, Address::Pan(pan));
     }
-
     map.insert(0x3B0, Address::Pan(Pan::Master));
+
+    // Dynamics
+    let dyn_channels = (0u8..=13)
+        .map(|i| EqChannel::Channel(Channel::from_u8(i).unwrap()))
+        .chain([Bus::Aux1, Bus::Aux2, Bus::Aux3, Bus::Aux4, Bus::StereoOut].map(EqChannel::Bus));
+    let slots: [(u16, fn(EqChannel) -> DynSlot); 6] = [
+        (0x2A6, DynSlot::P1), // Threshold
+        (0x2BA, DynSlot::P2), // Attack
+        (0x2CE, DynSlot::P3), // Out Gain (C, E, C-H, C-S) / Range (G/D)
+        (0x2E2, DynSlot::P4), // Release (C, E, C-H, C-S) / Decay (G/D)
+        (0x292, DynSlot::P5), // Knee (C, E) / Hold (G, D) / Width (C-H, C-S)
+        (0x27E, DynSlot::P6)  // Ratio (C, E, C-H, C-S)
+    ];
+
+    for (i, channel) in dyn_channels.enumerate() {
+        map.insert(0x26A + i as u16, Address::DynType(channel));
+        for (base, slot) in slots {
+            map.insert(base + i as u16, Address::DynParam(slot(channel)));
+        }
+    }
 }

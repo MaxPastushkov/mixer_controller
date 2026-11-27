@@ -1,9 +1,10 @@
 use serde::{Serialize, Deserialize};
 
+// Used for U7 and U8 values
 #[derive(Serialize, Deserialize)]
-pub struct U7ControlVal {
+pub struct U8ControlVal {
     pub control: Address,
-    pub value: u8, // Top bit is ignored
+    pub value: u8, // Top bit is ignored for U7
     pub client_id: String, // For client sync
 }
 
@@ -19,7 +20,15 @@ pub enum Address {
     BusSend(BusSend),
     BusMaster(Bus),
     EqControl(EqKnob),
-    Pan(Pan)
+    Pan(Pan),
+    DynType(EqChannel), // Type of dynamic
+    DynParam(DynSlot)   // Dynamic's parameters
+}
+
+impl Address {
+    pub fn is_8bit(&self) -> bool {
+        matches!(self, Address::DynType(_) | Address::DynParam(_))
+    }
 }
 
 #[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
@@ -140,8 +149,19 @@ pub enum Pan {
     CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10, CH11, CH12,
     CH13, CH14, CH15, CH16,
     Return1L, Return1R, Return2L, Return2R,
-    Bus1, Bus2, Bus3, Bus4,
-    Master,
+    Aux1, Aux2, Aux3, Aux4,
+    Master
+}
+
+// The six parameters of a channel's dynamics. The definition of each depends on the type
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+pub enum DynSlot {
+    P1(EqChannel),
+    P2(EqChannel),
+    P3(EqChannel),
+    P4(EqChannel),
+    P5(EqChannel),
+    P6(EqChannel)
 }
 
 #[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]

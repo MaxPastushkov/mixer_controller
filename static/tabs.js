@@ -57,7 +57,7 @@ function fmtDb(db, digits = 1) {
 // Fader geometry, matching the .fader input in index.html
 const FADER_HEIGHT = 242;
 const FADER_CAP_HEIGHT = 36.36; // fader-cap.png (22x40) scaled to the 20px slot width
-const FADER_SCALE_WIDTH = 60; // the slot sits in the middle, x = 20..40
+const FADER_SCALE_WIDTH = 56; // the slot sits in the middle, x = 18..38
 
 // Draw the dB scale as an SVG so the ticks sit where the cap's centre line is at that value
 function buildFaderScale() {
@@ -68,8 +68,8 @@ function buildFaderScale() {
         const label = fmtDb(db, 0);
         const y = capY(raw).toFixed(1);
         const color = db === 0 ? "#d5d9de" : "#8b929c";
-        svg += `<path d="M16 ${y}h3.5M40.5 ${y}h3.5" stroke="${color}" stroke-width="1"/>`;
-        svg += `<text x="15" y="${y}" dy="3.4" text-anchor="end" fill="${color}" font-size="9.5" font-weight="600" font-family="system-ui, sans-serif">${label}</text>`;
+        svg += `<path d="M14.5 ${y}h3M38.5 ${y}h3" stroke="${color}" stroke-width="1"/>`;
+        svg += `<text x="14" y="${y}" dy="3.4" text-anchor="end" fill="${color}" font-size="9.5" font-weight="600" font-family="system-ui, sans-serif">${label}</text>`;
     }
     svg += "</svg>";
 
@@ -149,22 +149,22 @@ function setupPanKnob(wrapper, key, title) {
     showPan(knob);
 }
 
-// keys: one mixerState.Pan key, or two for a stereo strip
-function setupPan(channel, keys, title) {
+// pans: [[mixerState.Pan key, tooltip]], one entry for a mono strip or two (left, right) for a stereo one
+function setupPan(channel, pans) {
     const wrapper = channel.querySelector(".knob-wrapper.pan");
-    if (keys.length === 1) {
-        setupPanKnob(wrapper, keys[0], title);
+    if (pans.length === 1) {
+        setupPanKnob(wrapper, ...pans[0]);
         return;
     }
 
     const pair = document.createElement("div");
     pair.className = "pan-pair";
     wrapper.replaceWith(pair);
-    for (const key of keys) {
+    for (const [key, title] of pans) {
         const side = wrapper.cloneNode(true);
         side.querySelector(".pan-knob").dataset.diameter = 24;
         pair.appendChild(side);
-        setupPanKnob(side, key, `CH ${key.slice(2)} pan`);
+        setupPanKnob(side, key, title);
     }
 }
 
@@ -175,8 +175,8 @@ stateListeners.push((path) => {
     if (knob) showPan(knob);
 });
 
-// eq: EQ target dot path (e.g. "Channel.CH1"), or undefined for strips without an EQ
-function createChannel(tab, label, fader_id, enable_id, eq) {
+// eq / dyn: EQ and dynamics target dot paths (e.g. "Channel.CH1"), or undefined for strips without one
+function createChannel(tab, label, fader_id, enable_id, eq, dyn) {
     const template = document.querySelector("#channel-template");
     const clone = template.content.cloneNode(true);
     let channel = clone.querySelector(".channel");
@@ -192,10 +192,9 @@ function createChannel(tab, label, fader_id, enable_id, eq) {
         channel.querySelector(".enable").closest(".on-btn").remove();
     }
 
-    if (eq) {
-        const title = /^\d/.test(label) ? `CH ${label}` : label;
-        channel.querySelector(".eq-slot").appendChild(createEqThumb(eq, title));
-    }
+    const title = /^\d/.test(label) ? `CH ${label}` : label;
+    if (eq) channel.querySelector(".eq-slot").appendChild(createEqThumb(eq, title));
+    if (dyn) channel.querySelector(".dyn-slot").appendChild(createDynThumb(dyn, title));
 
     if (tab !== "#home") {
         for (let elem of channel.querySelectorAll(".single")) {
@@ -214,7 +213,7 @@ function createChannel(tab, label, fader_id, enable_id, eq) {
 }
 
 function createMaster(tab, label, bus_id) {
-    let master = createChannel(tab, label, `BusMaster.${bus_id}`, `BusEnable.${bus_id}`, `Bus.${bus_id}`);
+    let master = createChannel(tab, label, `BusMaster.${bus_id}`, `BusEnable.${bus_id}`, `Bus.${bus_id}`, `Bus.${bus_id}`);
     master.classList.add("master");
     master.querySelectorAll(".knob-wrapper.fx").forEach((e) => e.remove());
     return master;
@@ -239,12 +238,28 @@ for (let chan = 1; chan <= 12; chan++) homeChannels.push([`${chan}`, `CH${chan}`
 homeChannels.push(["13/14", "CH1314", ["CH13", "CH14"]], ["15/16", "CH1516", ["CH15", "CH16"]]);
 
 for (const [label, id, pan] of homeChannels) {
-    let channel = createChannel("#home", label, `BusSend.StereoOut.${id}`, `ChannelEnable.${id}`, `Channel.${id}`);
+    let channel = createChannel("#home", label, `BusSend.StereoOut.${id}`, `ChannelEnable.${id}`, `Channel.${id}`, `Channel.${id}`);
     channel.querySelector(".effect1-knob").id = `BusSend.Effect1.${id}`;
     channel.querySelector(".effect2-knob").id = `BusSend.Effect2.${id}`;
-    setupPan(channel, pan, `CH ${label} pan`);
+    setupPan(channel, pan.map((key) => [key, `CH ${key.slice(2)} pan`]));
 }
-setupPan(createMaster("#home", "Stereo", "StereoOut"), ["Master"], "Stereo balance");
+
+// Effect returns. An effect can't feed itself, so each return only has a send knob to the other one.
+for (const [n, other] of [[1, 2], [2, 1]]) {
+    const ret = createChannel("#home", `FX ${n}`, `BusSend.StereoOut.Return${n}`, `ChannelEnable.Return${n}`, `Channel.Return${n}`);
+    ret.classList.add("fx-return");
+    ret.querySelector(`.effect${n}-knob`).closest(".knob-wrapper").remove();
+    ret.querySelector(`.effect${other}-knob`).id = `BusSend.Effect${other}.Return${n}`;
+    setupPan(ret, [[`Return${n}L`, `FX ${n} return L pan`], [`Return${n}R`, `FX ${n} return R pan`]]);
+}
+
+setupPan(createMaster("#home", "Stereo", "StereoOut"), [["Master", "Stereo balance"]]);
+
+// Effects tab: the effect send masters (level and on/off)
+for (const n of [1, 2]) {
+    const send = createChannel("#effects", `FX ${n}`, `BusMaster.Effect${n}`, `BusEnable.Effect${n}`);
+    send.classList.add("fx-send");
+}
 
 // Generate the rest
 populateTab("#aux1", "Aux1", "Aux 1");

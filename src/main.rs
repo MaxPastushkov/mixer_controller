@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, LazyLock};
 use crate::broadcast::Broadcaster;
 use futures::executor;
 
-const MIDI_PORT: usize = 1;
+const MIDI_PORT: usize = 0;
 
 static STATE_MAP: LazyLock<Mutex<BiHashMap<u16, Address>>> = LazyLock::new(|| Mutex::new(BiHashMap::new()));
 
@@ -23,26 +23,30 @@ fn send_midi_data(data: &[u8]) {
     let out_port = &midi_out.ports()[MIDI_PORT];
     let mut conn_out = midi_out.connect(&out_port, "midir-test").unwrap();
 
-    if data.len() == 4 {
-        let _ = conn_out.send(&[0xF0, 0x43, 0x10, 0x3E, 0x04, data[0], data[1], data[2], data[3], 0xF7]);
-    } else {
+    if data[0] == 0xF0 {
         let _ = conn_out.send(data);
+    } else {
+        let mut message = vec![0xF0, 0x43, 0x10, 0x3E, 0x04];
+        message.extend_from_slice(data);
+        message.push(0xF7);
+        let _ = conn_out.send(&message);
     }
 
     conn_out.close();
 }
 
 #[post("/u7")]
-async fn update_u7_value(body: web::Json<U7ControlVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
-
-    let mut data: [u8; 4] = [0x10, 0x00, 0x00, 0x00];
+async fn update_u7_value(body: web::Json<U8ControlVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
 
     let addr: u16 = *STATE_MAP.lock().unwrap().get_by_right(&body.control).unwrap();
-    data[1] = ((addr >> 7) & 0x7F) as u8; // Upper 7 bits
-    data[2] = (addr & 0x7F) as u8; // Lower 7 bits
-    data[3] = body.value;
+    let addr_hi = ((addr >> 7) & 0x7F) as u8; // Upper 7 bits
+    let addr_lo = (addr & 0x7F) as u8; // Lower 7 bits
 
-    send_midi_data(&data);
+    if body.control.is_8bit() {
+        send_midi_data(&[0x00, addr_hi, addr_lo, body.value >> 4, body.value & 0x0F]);
+    } else {
+        send_midi_data(&[0x10, addr_hi, addr_lo, body.value & 0x7F]);
+    }
 
     broadcaster.broadcast(serde_json::to_string(&body).unwrap().as_str()).await;
 
@@ -106,42 +110,13 @@ async fn main() -> std::io::Result<()> {
 
             println!("Received MIDI Data: {:02X?}", message);
 
-            if message.len() == 10 {
-                let output = match message[5] {
-                    0x10 => {
-                        let addr: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
-                        let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
-                        let obj = U7ControlVal {
-                            control,
-                            value: message[8],
-                            client_id: String::new(),
-                        };
-                        serde_json::to_string(&obj).unwrap()
-                    },
-                    0x40 => {
-                        let group: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
-                        let bits: u8 = message[8] & 0b0111;
-                        let value: bool = (message[8] & 0b1000) > 0;
-                        let Some(control) = BitControl::from_address((group, bits)) else { return };
-                        let obj = BitControlVal {
-                            control,
-                            value,
-                            client_id: String::new(),
-                        };
-                        serde_json::to_string(&obj).unwrap()
-                    }
-                    _ => String::new()
-                };
-
-                executor::block_on(broadcaster_ptr.broadcast(output.as_str()));
-
-            } else if message.len() >= 32 && message[3] == 0x7E && message[14] == 0x4D {
+            if message.len() >= 32 && message[3] == 0x7E && message[14] == 0x4D { // Bulk scene data
                 // Response from bulk scene data
                 for i in 0..(message.len()-32)/2 {
 
                     let value: u8 = message[i*2 + 30] << 4 | message[i*2 + 31];
                     if let Some(address) = STATE_MAP.lock().unwrap().get_by_left(&(i as u16 + 0x0C)) {
-                        let obj = U7ControlVal {
+                        let obj = U8ControlVal {
                             control: *address,
                             value,
                             client_id: String::new(),
@@ -167,16 +142,49 @@ async fn main() -> std::io::Result<()> {
 
                     }
                 }
-            } else if message.len() > 10 {
-
+            } else if message.len() >= 10 {
+                // Multiple adjacent parameter changes are sent in one packet.
+                // This also handles single-parameter changes
                 for i in 0..message.len()-9 {
                     let output = match message[5] {
-                        0x10 => {
+                        0x10 => { // 7-bit parameter change
                             let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16);
-                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { continue };
-                            let obj = U7ControlVal {
+                            let value: u8 = message[i + 8];
+                            println!("\tU7 param change: {:#04X} <= {:#04X}", addr, value);
+                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
+                            let obj = U8ControlVal {
                                 control,
-                                value: message[i + 8],
+                                value,
+                                client_id: String::new(),
+                            };
+                            serde_json::to_string(&obj).unwrap()
+                        },
+                        0x40 => { // single-bit change
+                            let group: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
+                            let bits: u8 = message[i + 8] & 0b0111;
+                            let value: bool = (message[i + 8] & 0b1000) > 0;
+                            println!("\tBit change: {:#04X}:{:#05b} <= {}", group, bits, value);
+                            let Some(control) = BitControl::from_address((group, bits)) else { return };
+                            let obj = BitControlVal {
+                                control,
+                                value,
+                                client_id: String::new(),
+                            };
+                            serde_json::to_string(&obj).unwrap()
+                        },
+                        0x00 => { // 8-bit parameter change
+                            if i % 2 == 1 {
+                                // Since each parameter is two bytes, we need to skip every other cycle
+                                continue;
+                            }
+                            let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16)/2;
+                            let value: u8 = (message[i + 8] << 4) | (message[i + 9] & 0x0F);
+                            println!("\tU8 param change: {:#04X} <= {:#04X}", addr, value);
+
+                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
+                            let obj = U8ControlVal {
+                                control,
+                                value,
                                 client_id: String::new(),
                             };
                             serde_json::to_string(&obj).unwrap()

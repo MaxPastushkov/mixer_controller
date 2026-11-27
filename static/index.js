@@ -72,6 +72,16 @@ let mixerState = {
         High: "Normal"
     }),
     DynEnable: new EqChannels(false),
+    // Raw dynamics values; what P1-P6 mean depends on DynType (see dyn.js)
+    DynType: new EqChannels(0),
+    DynParam: {
+        P1: new EqChannels(0),
+        P2: new EqChannels(0),
+        P3: new EqChannels(0),
+        P4: new EqChannels(0),
+        P5: new EqChannels(0),
+        P6: new EqChannels(0),
+    },
     // 0x00..0x20, centre 0x10
     Pan: Object.fromEntries([
         "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7", "CH8", "CH9", "CH10", "CH11", "CH12",

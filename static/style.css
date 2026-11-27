@@ -105,33 +105,44 @@ html, body {
 
 .tab-content {
     display: none;
-    gap: 6px;
-    padding: 14px 16px 18px;
+    gap: 4px;
+    padding: 14px 12px 18px;
     overflow-x: auto;
     align-items: stretch;
 }
 
+/* 17 strips on Home: fits without scrolling from about 1090px wide */
 .channel {
-    flex: 1 0 66px;
+    flex: 1 0 58px;
     max-width: 100px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    padding: 8px 3px 12px;
+    padding: 8px 0 12px;
     background: var(--strip);
     border: 1px solid var(--edge);
     border-radius: 10px;
 }
 
+/* Small gaps to set the effect returns and the master apart from the inputs */
+.channel.master,
+.channel:not(.fx-return) + .channel.fx-return {
+    margin-left: 8px;
+}
+
+.fx-send .channel-label,
+.fx-return .channel-label {
+    color: #56ccf2;
+}
+
 .channel.master {
-    margin-left: 10px;
     border-color: #5a2a2e;
     background: linear-gradient(#25191c, var(--strip) 40%);
 }
 
 .channel-label {
-    width: 100%;
+    width: calc(100% - 6px);
     padding: 4px 0;
     border-radius: 6px;
     background: var(--slot);
@@ -243,7 +254,7 @@ html, body {
     display: flex;
     justify-content: center;
     align-items: center;
-    background: var(--fader-scale) center / 60px 242px no-repeat;
+    background: var(--fader-scale) center / 56px 242px no-repeat;
 }
 
 .fader {
@@ -258,7 +269,7 @@ html, body {
 }
 
 .fader-db {
-    width: 54px;
+    width: 50px;
     margin-top: -4px;
     padding: 3px 0;
     border: 1px solid transparent;
@@ -290,13 +301,15 @@ html, body {
 
 /* ---------- EQ thumbnail on strips ---------- */
 
-.eq-slot:empty {
+.eq-slot:empty,
+.dyn-slot:empty {
     display: none;
 }
 
-.eq-thumb {
+.eq-thumb,
+.dyn-thumb {
     display: block;
-    width: 56px;
+    width: 52px;
     height: 32px;
     padding: 0;
     border: 1px solid var(--edge);
@@ -306,11 +319,13 @@ html, body {
     overflow: hidden;
 }
 
-.eq-thumb:hover {
+.eq-thumb:hover,
+.dyn-thumb:hover {
     border-color: var(--accent);
 }
 
-.eq-thumb svg {
+.eq-thumb svg,
+.dyn-thumb svg {
     display: block;
     width: 100%;
     height: 100%;
@@ -331,7 +346,8 @@ html, body {
     stroke: #4b525c;
 }
 
-.eq-thumb text {
+.eq-thumb text,
+.dyn-thumb text {
     fill: #6b727c;
     font-size: 8px;
     font-weight: 700;
@@ -339,7 +355,8 @@ html, body {
 
 /* ---------- EQ dialog ---------- */
 
-#eq-dialog {
+#eq-dialog,
+#dyn-dialog {
     width: min(940px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     padding: 0;
@@ -350,7 +367,8 @@ html, body {
     box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
 }
 
-#eq-dialog::backdrop {
+#eq-dialog::backdrop,
+#dyn-dialog::backdrop {
     background: rgba(0, 0, 0, .6);
 }
 
@@ -607,4 +625,73 @@ html, body {
 .eq-knob.disabled {
     opacity: .3;
     pointer-events: none;
+}
+
+/* ---------- Dynamics ---------- */
+
+.dyn-thumb .unity {
+    stroke: #2c313a;
+    stroke-width: 1;
+}
+
+.dyn-thumb .curve {
+    fill: none;
+    stroke: #f2994a;
+    stroke-width: 1.5;
+}
+
+.dyn-thumb.off .curve {
+    stroke: #4b525c;
+}
+
+#dyn-dialog {
+    width: min(640px, calc(100vw - 32px));
+}
+
+.dyn-types {
+    display: flex;
+    justify-content: center;
+    padding: 12px 16px 0;
+}
+
+.dyn-types .eq-mode {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.dyn-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 16px 16px;
+}
+
+.dyn-graph {
+    border-radius: 8px;
+}
+
+.dyn-graph .unity {
+    stroke: #3a414b;
+    stroke-dasharray: 4 4;
+}
+
+.dyn-graph .threshold {
+    stroke: #f2994a;
+    stroke-dasharray: 3 4;
+    opacity: .6;
+}
+
+.dyn-graph .sum {
+    stroke: #f2994a;
+}
+
+.dyn-knobs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-top-width: 1px;
+}
+
+.eq-knob[hidden] {
+    display: none;
 }
