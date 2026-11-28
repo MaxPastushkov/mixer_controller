@@ -8,15 +8,28 @@ const DYN_SLOTS = ["P1", "P2", "P3", "P4", "P5", "P6"];
 
 const DYN_RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 20, Infinity];
 
+// Like the desk: whole ms below 1 s, 3 significant digits in seconds without a trailing ".0"
+// (1.30 s, 10 s, 32.6 s). Below 1 ms (short hold times) keep two significant digits.
 function fmtTime(ms) {
-    if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10000 ? 1 : 2)} s`;
-    if (ms >= 10) return `${Math.round(ms)} ms`;
-    return `${ms.toFixed(ms >= 1 ? 1 : 2)} ms`;
+    if (ms >= 1000) return `${(ms / 1000).toPrecision(3).replace(/\.0$/, "")} s`;
+    if (ms >= 1) return `${Math.round(ms)} ms`;
+    return `${Number(ms.toPrecision(2))} ms`;
 }
 
-// Hold, release and decay are not linear and only their end points are known,
-// so these are log-spaced approximations between those end points (shown with ≈)
-const logTime = (lo, hi, max) => (v) => lo * Math.pow(hi / lo, v / max);
+// Times on the desk use a stepped scale: one base step per value up to 0x20, then the step
+// doubles every 16 values (0x21-0x30 = 2 steps each, 0x31-0x40 = 4, ...).
+// Fitted to 86 release values read off the desk: all within ±1 in the last displayed digit.
+function timeSteps(v) {
+    if (v <= 0x20) return v + 1;
+    const k = Math.floor((v - 1) / 16); // values 16k+1 .. 16k+16 share a step size
+    return timeSteps(16 * k) + (v - 16 * k) * 2 ** (k - 1);
+}
+
+const steppedTime = (baseMs) => (v) => baseMs * timeSteps(v);
+// Release/decay: best-fit base step, 5.8 ms - 46 s
+const releaseTime = steppedTime(5.8035);
+// Hold: assumed to use the same scale; this base gives the 0.02 ms - 2.13 s end points
+const holdTime = steppedTime(0.0226);
 
 // Parameter definitions. key: what the value means for the curve preview;
 // value: raw -> number for the preview; fmt: raw -> display text.
@@ -25,11 +38,11 @@ const DYN_DEF = {
     attack: { key: "attack", name: "Attack", max: 0x78, value: (v) => v, fmt: (v) => `${v} ms` },
     outGain: { key: "gain", name: "Out Gain", max: 0x24, value: (v) => v / 2, fmt: (v) => `+${(v / 2).toFixed(1)} dB` },
     range: { key: "range", name: "Range", max: 0x46, value: (v) => v - 70, fmt: (v) => `${v - 70} dB` },
-    release: { key: "release", name: "Release", max: 0x9F, value: logTime(6, 46000, 0x9F), fmt: (v) => `≈${fmtTime(logTime(6, 46000, 0x9F)(v))}` },
-    decay: { key: "release", name: "Decay", max: 0x9F, value: logTime(6, 46000, 0x9F), fmt: (v) => `≈${fmtTime(logTime(6, 46000, 0x9F)(v))}` },
+    release: { key: "release", name: "Release", max: 0x9F, value: releaseTime, fmt: (v) => fmtTime(releaseTime(v)) },
+    decay: { key: "release", name: "Decay", max: 0x9F, value: releaseTime, fmt: (v) => fmtTime(releaseTime(v)) },
     // Knee width per step is a guess (used for the preview only)
     knee: { key: "knee", name: "Knee", max: 5, value: (v) => v * 4, fmt: (v) => (v === 0 ? "Hard" : `${v}`) },
-    hold: { key: "hold", name: "Hold", max: 0xD7, value: logTime(0.02, 2130, 0xD7), fmt: (v) => `≈${fmtTime(logTime(0.02, 2130, 0xD7)(v))}` },
+    hold: { key: "hold", name: "Hold", max: 0xD7, value: holdTime, fmt: (v) => fmtTime(holdTime(v)) },
     width: { key: "width", name: "Width", max: 0x59, value: (v) => v + 1, fmt: (v) => `${v + 1} dB` },
     ratio: { key: "ratio", name: "Ratio", max: 0x0F, value: (v) => DYN_RATIOS[v], fmt: (v) => `${DYN_RATIOS[v] === Infinity ? "∞" : DYN_RATIOS[v]}:1` },
 };
@@ -185,7 +198,7 @@ function buildDynDialog() {
 
     dialog.style.setProperty("--band", DYN_COLOR);
     dialog.querySelector(".eq-close").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+    closeOnBackdropClick(dialog);
     dialog.addEventListener("close", () => { dynDialog.ch = null; });
 
     // Type selector
@@ -208,7 +221,7 @@ function buildDynDialog() {
         wrap.innerHTML = `
             <span class="name"></span>
             <input type="range" min="0" max="127" value="0" class="input-knob" data-diameter="40"
-                   data-fgcolor="${DYN_COLOR}" oninput="postValue(this.id,parseInt(this.value),'/u7')">
+                   data-fgcolor="${DYN_COLOR}" oninput="postValue(this.id,parseInt(this.value),'/u8')">
             <output></output>`;
         dynDialog.knobs[slot] = {
             wrap,
@@ -258,7 +271,7 @@ function buildDynGraph() {
 }
 
 function setDynType(raw) {
-    postValue(`DynType.${dynDialog.ch}`, raw, "/u7");
+    postValue(`DynType.${dynDialog.ch}`, raw, "/u8");
 }
 
 function openDyn(ch, title) {

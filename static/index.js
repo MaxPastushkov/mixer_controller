@@ -244,7 +244,7 @@ function updateSpecial(controlDot, enablePOST) {
     }
 
     console.log(obj);
-    fetch(window.location.origin + "/u7", {
+    fetch(window.location.origin + "/u8", {
         method: "POST",
         body: JSON.stringify(obj),
         headers: {
@@ -259,7 +259,7 @@ function initControls() {
         if (control.hasAttribute("oninput")) continue;
 
         if (control.type === "range") {
-            control.setAttribute("oninput", "postValue(this.id,parseInt(this.value),'/u7')");
+            control.setAttribute("oninput", "postValue(this.id,parseInt(this.value),'/u8')");
 
             if (control.id.startsWith("EqControl.F")) {
                 control.setAttribute("max", "119");

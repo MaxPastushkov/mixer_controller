@@ -294,11 +294,11 @@ impl BitControl {
         }
 
         let bus: Option<Bus> = match address {
-            (0x0B2 | 0x11F, 0b000) => Some(Bus::Aux1),
-            (0x0B2 | 0x11F, 0b001) => Some(Bus::Aux2),
-            (0x0B2 | 0x11F, 0b010) => Some(Bus::Aux3),
-            (0x0B2 | 0x11F, 0b011) => Some(Bus::Aux4),
-            (0x0B4 | 0x11F, 0b111) => Some(Bus::StereoOut),
+            (0x0B2 | 0x11F | 0x25A, 0b000) => Some(Bus::Aux1),
+            (0x0B2 | 0x11F | 0x25A, 0b001) => Some(Bus::Aux2),
+            (0x0B2 | 0x11F | 0x25A, 0b010) => Some(Bus::Aux3),
+            (0x0B2 | 0x11F | 0x25A, 0b011) => Some(Bus::Aux4),
+            (0x0B4 | 0x11F | 0x25A, 0b111) => Some(Bus::StereoOut),
             (0x0B3, 0b000) => Some(Bus::Effect1),
             (0x0B3, 0b001) => Some(Bus::Effect2),
             _ => return None,

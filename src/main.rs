@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, LazyLock};
 use crate::broadcast::Broadcaster;
 use futures::executor;
 
-const MIDI_PORT: usize = 0;
+const MIDI_PORT: usize = 1;
 
 static STATE_MAP: LazyLock<Mutex<BiHashMap<u16, Address>>> = LazyLock::new(|| Mutex::new(BiHashMap::new()));
 
@@ -35,8 +35,12 @@ fn send_midi_data(data: &[u8]) {
     conn_out.close();
 }
 
-#[post("/u7")]
-async fn update_u7_value(body: web::Json<U8ControlVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
+fn request_mixer_dump() {
+    send_midi_data(&[0xF0, 0x43, 0x20, 0x7E, 0x4C, 0x4D, 0x20, 0x20, 0x38, 0x42, 0x33, 0x34, 0x4D, 0x7F, 0xF7]);
+}
+
+#[post("/u8")]
+async fn update_u8_value(body: web::Json<U8ControlVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
 
     let addr: u16 = *STATE_MAP.lock().unwrap().get_by_right(&body.control).unwrap();
     let addr_hi = ((addr >> 7) & 0x7F) as u8; // Upper 7 bits
@@ -77,7 +81,7 @@ async fn event_stream(req: HttpRequest, broadcaster: web::Data<Broadcaster>) -> 
     }
 
     // Get initial state
-    send_midi_data(&[0xF0, 0x43, 0x20, 0x7E, 0x4C, 0x4D, 0x20, 0x20, 0x38, 0x42, 0x33, 0x34, 0x4D, 0x7F, 0xF7]);
+    request_mixer_dump();
 
     broadcaster.new_client().await
 }
@@ -189,6 +193,10 @@ async fn main() -> std::io::Result<()> {
                             };
                             serde_json::to_string(&obj).unwrap()
                         },
+                        0x02 => { // Scene/library recall, reload all
+                            request_mixer_dump();
+                            String::new()
+                        },
                         _ => String::new()
                     };
 
@@ -231,7 +239,7 @@ async fn main() -> std::io::Result<()> {
 
         App::new().wrap(cors)
             .app_data(web::Data::from(Arc::clone(&broadcaster)))
-            .service(update_u7_value)
+            .service(update_u8_value)
             .service(update_bit_value)
             .service(event_stream)
             .service(actix_files::Files::new("/", "./static").index_file("index.html"))

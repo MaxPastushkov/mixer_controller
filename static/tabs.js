@@ -133,7 +133,7 @@ function fmtPan(v) {
 }
 
 function onPanInput(knob) {
-    postValue(knob.id, +knob.value, "/u7");
+    postValue(knob.id, +knob.value, "/u8");
 }
 
 function showPan(knob) {

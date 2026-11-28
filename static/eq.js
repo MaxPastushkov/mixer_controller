@@ -182,6 +182,17 @@ const eqDialog = {
     gLimits: {}, // current G knob range per band, to avoid needless knob re-renders
 };
 
+// Close a modal dialog when its backdrop is clicked. Only counts if the press also started on the
+// backdrop: dragging a knob and releasing outside fires a click on the dialog itself too.
+function closeOnBackdropClick(dialog) {
+    let pressedBackdrop = false;
+    dialog.addEventListener("pointerdown", (e) => { pressedBackdrop = e.target === dialog; });
+    dialog.addEventListener("click", (e) => {
+        if (pressedBackdrop && e.target === dialog) dialog.close();
+        pressedBackdrop = false;
+    });
+}
+
 function buildEqDialog() {
     const dialog = document.createElement("dialog");
     dialog.id = "eq-dialog";
@@ -197,7 +208,7 @@ function buildEqDialog() {
         <div class="eq-bands"></div>`;
 
     dialog.querySelector(".eq-close").addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+    closeOnBackdropClick(dialog);
     dialog.addEventListener("close", () => { eqDialog.ch = null; });
 
     dialog.insertBefore(buildGraph(), dialog.querySelector(".eq-bands"));
@@ -243,7 +254,7 @@ function buildBand(b) {
         wrap.innerHTML = `
             <span class="name">${knob}</span>
             <input type="range" min="0" max="${max}" value="0" class="input-knob" data-diameter="40"
-                   data-fgcolor="${EQ_BAND_COLORS[b]}" oninput="postValue(this.id,parseInt(this.value),'/u7')">
+                   data-fgcolor="${EQ_BAND_COLORS[b]}" oninput="postValue(this.id,parseInt(this.value),'/u8')">
             <output></output>`;
         eqDialog.knobs[b][knob] = { wrap, input: wrap.querySelector("input"), output: wrap.querySelector("output") };
         knobs.appendChild(wrap);
