@@ -28,6 +28,15 @@ class EqChannels {
     }
 }
 
+function effBytes() {
+    const bytes = {};
+    for (let n = 1; n <= 20; n++) {
+        bytes[`P${n}H`] = 0;
+        bytes[`P${n}L`] = 0;
+    }
+    return bytes;
+}
+
 let mixerState = {
     BusSend: {
         StereoOut: new Channels(0),
@@ -82,6 +91,11 @@ let mixerState = {
         P5: new EqChannels(0),
         P6: new EqChannels(0),
     },
+    // Effect types (0-41) and parameter bytes (P1H..P20L); see fx.js
+    Eff1Type: 0,
+    Eff2Type: 0,
+    Eff1Param: effBytes(),
+    Eff2Param: effBytes(),
     // 0x00..0x20, centre 0x10
     Pan: Object.fromEntries([
         "CH1", "CH2", "CH3", "CH4", "CH5", "CH6", "CH7", "CH8", "CH9", "CH10", "CH11", "CH12",

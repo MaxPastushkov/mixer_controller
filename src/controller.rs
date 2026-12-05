@@ -8,6 +8,23 @@ pub struct U8ControlVal {
     pub client_id: String, // For client sync
 }
 
+// A whole effect parameter: 4 nibbles (16-bit) or 8 nibbles (wide values), sent in one message
+// to the parameter's first address (its P..H slot)
+#[derive(Serialize, Deserialize)]
+pub struct EffParamVal {
+    pub control: Address,
+    pub nibbles: Vec<u8>,
+    pub client_id: String,
+}
+
+// Recall an effect type (library program) into effect 1 or 2
+#[derive(Serialize, Deserialize)]
+pub struct EffTypeVal {
+    pub effect: u8, // 1 or 2
+    pub value: u8,  // type 0-41
+    pub client_id: String,
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct BitControlVal {
     pub control: BitControl,
@@ -15,23 +32,27 @@ pub struct BitControlVal {
     pub client_id: String, // For client sync
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum Address {
     BusSend(BusSend),
     BusMaster(Bus),
     EqControl(EqKnob),
     Pan(Pan),
     DynType(EqChannel), // Type of dynamic
-    DynParam(DynSlot)   // Dynamic's parameters
+    DynParam(DynSlot),  // Dynamic's parameters
+    Eff1Type, // Effect 1 type
+    Eff1Param(EffSlot), // Effect 1 parameters
+    Eff2Type,
+    Eff2Param(EffSlot),
 }
 
 impl Address {
     pub fn is_8bit(&self) -> bool {
-        matches!(self, Address::DynType(_) | Address::DynParam(_))
+        matches!(self, Address::DynType(_) | Address::DynParam(_) | Address::Eff1Type | Address::Eff2Type)
     }
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum BusSend {
     StereoOut(Channel),
     Aux1(Channel),
@@ -42,7 +63,7 @@ pub enum BusSend {
     Effect2(Channel), // Does not have Return2
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum Bus {
     StereoOut,
     Aux1,
@@ -53,14 +74,14 @@ pub enum Bus {
     Effect2,
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum EqBand {
     Low(EqChannel),
     LoMid(EqChannel),
     HiMid(EqChannel),
     High(EqChannel),
 }
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum EqChannel {
     Channel(Channel),
     Bus(Bus), // Bus cannot have Effect 1 or 2
@@ -93,14 +114,14 @@ impl EqChannel {
         }
     }
 }
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum EqKnob {
     F(EqBand),
     G(EqBand),
     Q(EqBand),
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum Channel {
     CH1 = 0,
     CH2 = 1,
@@ -144,7 +165,7 @@ impl Channel {
 }
 
 // One pan per mono signal: stereo channels and returns are panned per side
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum Pan {
     CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10, CH11, CH12,
     CH13, CH14, CH15, CH16,
@@ -154,7 +175,7 @@ pub enum Pan {
 }
 
 // The six parameters of a channel's dynamics. The definition of each depends on the type
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum DynSlot {
     P1(EqChannel),
     P2(EqChannel),
@@ -164,7 +185,33 @@ pub enum DynSlot {
     P6(EqChannel)
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone)]
+// The parameters of an effect (a 40-byte block). The definition of each depends on the type.
+// Since they are 16-bit, each address has an MSB and LSB
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
+pub enum EffSlot {
+    P1L, P1H,
+    P2L, P2H,
+    P3L, P3H,
+    P4L, P4H,
+    P5L, P5H,
+    P6L, P6H,
+    P7L, P7H,
+    P8L, P8H,
+    P9L, P9H,
+    P10L, P10H,
+    P11L, P11H,
+    P12L, P12H,
+    P13L, P13H,
+    P14L, P14H,
+    P15L, P15H,
+    P16L, P16H,
+    P17L, P17H,
+    P18L, P18H,
+    P19L, P19H,
+    P20L, P20H,
+}
+
+#[derive(Serialize, Deserialize, Eq, PartialEq, Hash, Copy, Clone, Debug)]
 pub enum BitControl {
     ChannelEnable(Channel),
     BusEnable(Bus),

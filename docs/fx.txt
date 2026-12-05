@@ -1,0 +1,4 @@
+Reverb Hall:
+    P1: Rev Time, 0.3s-99s, 0x0-0x53
+    P2: Ini. Dly, 0.0ms-500ms, 0x0-0x1388
+    P3:

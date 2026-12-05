@@ -332,6 +332,12 @@ input[type=checkbox].input-switch:checked,input[type=radio].input-switch:checked
     }
   }
   let procque=[];
+  // Set up knobs/sliders/switches under `root` right away instead of waiting for the background
+  // queue, which re-scans the whole page and can take seconds to reach newly created controls
+  window.inputKnobsInit=(root)=>{
+    root.querySelectorAll("input.input-knob,input.input-slider").forEach(initKnobs);
+    root.querySelectorAll("input[type=checkbox].input-switch,input[type=radio].input-switch").forEach(initSwitches);
+  };
   refreshque();
   setInterval(()=>{
     for(let i=0;procque.length>0&&i<8;++i){

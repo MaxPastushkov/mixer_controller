@@ -127,13 +127,26 @@ function dynScale(x0, x1, y0, y1) {
 }
 
 function dynPath(scale, state, points) {
-    let d = "";
+    const xs = [];
     for (let i = 0; i < points; i++) {
-        const x = DYN_IN_MIN + (DYN_IN_MAX - DYN_IN_MIN) * i / (points - 1);
-        const y = dynTransfer(state.type, state.val, x);
-        d += `${i ? "L" : "M"}${scale.x(x).toFixed(1)},${scale.y(y).toFixed(1)}`;
+        xs.push(DYN_IN_MIN + (DYN_IN_MAX - DYN_IN_MIN) * i / (points - 1));
     }
-    return d;
+
+    // Also sample exactly at the breakpoints, from just below and on them, so steps (gate,
+    // ducking) come out vertical and corners sharp instead of falling between two samples
+    const v = state.val;
+    const breaks = [v.threshold];
+    if (v.knee) breaks.push(v.threshold - v.knee / 2, v.threshold + v.knee / 2);
+    if (v.width !== undefined) breaks.push(v.threshold - v.width);
+    for (const b of breaks) {
+        if (b > DYN_IN_MIN && b < DYN_IN_MAX) xs.push(b - 1e-6, b);
+    }
+    xs.sort((a, b) => a - b);
+
+    return xs.map((x, i) => {
+        const y = dynTransfer(state.type, v, x);
+        return `${i ? "L" : "M"}${scale.x(x).toFixed(1)},${scale.y(y).toFixed(1)}`;
+    }).join("");
 }
 
 // ---------- Strip thumbnails ----------

@@ -260,6 +260,7 @@ for (const n of [1, 2]) {
     const send = createChannel("#effects", `FX ${n}`, `BusMaster.Effect${n}`, `BusEnable.Effect${n}`);
     send.classList.add("fx-send");
 }
+createFxEditors(document.querySelector("#effects"));
 
 // Generate the rest
 populateTab("#aux1", "Aux1", "Aux 1");

@@ -57,6 +57,48 @@ async fn update_u8_value(body: web::Json<U8ControlVal>, broadcaster: web::Data<B
     HttpResponse::Ok().finish()
 }
 
+// Effect parameters are 16-bit (or wider) and must be written in one message: two separate byte
+// writes would pass through an in-between value that the desk may reject as out of range.
+#[post("/eff_param")]
+async fn update_eff_param(body: web::Json<EffParamVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
+    if !matches!(body.control, Address::Eff1Param(_) | Address::Eff2Param(_))
+        || !matches!(body.nibbles.len(), 4 | 8)
+        || body.nibbles.iter().any(|&n| n > 0x0F)
+    {
+        return HttpResponse::BadRequest().finish();
+    }
+    let Some(&addr) = STATE_MAP.lock().unwrap().get_by_right(&body.control) else {
+        return HttpResponse::BadRequest().finish();
+    };
+
+    let mut data = vec![0x00, ((addr >> 7) & 0x7F) as u8, (addr & 0x7F) as u8];
+    data.extend_from_slice(&body.nibbles);
+    send_midi_data(&data);
+
+    // Tell other clients, byte by byte, as if the desk had reported it
+    for (i, pair) in body.nibbles.chunks(2).enumerate() {
+        let control = STATE_MAP.lock().unwrap().get_by_left(&(addr + i as u16)).copied();
+        if let Some(control) = control {
+            let obj = U8ControlVal { control, value: (pair[0] << 4) | pair[1], client_id: body.client_id.clone() };
+            broadcaster.broadcast(serde_json::to_string(&obj).unwrap().as_str()).await;
+        }
+    }
+
+    HttpResponse::Ok().finish()
+}
+
+// Recalling a type loads its default parameters, so ask the desk for a fresh dump afterwards
+#[post("/eff_type")]
+async fn recall_eff_type(body: web::Json<EffTypeVal>) -> HttpResponse {
+    // HQ.Pitch (18) and Freeze (41) are only available on effect 2
+    if !matches!(body.effect, 1 | 2) || body.value > 41 || (matches!(body.value, 18 | 41) && body.effect != 2) {
+        return HttpResponse::BadRequest().finish();
+    }
+    send_midi_data(&[0x02, 0x03, body.value, body.effect - 1]);
+    request_mixer_dump();
+    HttpResponse::Ok().finish()
+}
+
 #[post("/bit")]
 async fn update_bit_value(body: web::Json<BitControlVal>, broadcaster: web::Data<Broadcaster>) -> HttpResponse {
 
@@ -129,10 +171,6 @@ async fn main() -> std::io::Result<()> {
 
                     } else if BitControl::from_address((i as u16 + 0x0C, 0)).is_some() {
 
-                        if i == 0xA8 {
-                            println!("Here");
-                        }
-
                         for j in 0u8..=0b111 {
                             if let Some(control) = BitControl::from_address((i as u16 + 0x0C, j)) {
                                 let obj = BitControlVal {
@@ -149,59 +187,77 @@ async fn main() -> std::io::Result<()> {
             } else if message.len() >= 10 {
                 // Multiple adjacent parameter changes are sent in one packet.
                 // This also handles single-parameter changes
-                for i in 0..message.len()-9 {
-                    let output = match message[5] {
-                        0x10 => { // 7-bit parameter change
-                            let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16);
-                            let value: u8 = message[i + 8];
-                            println!("\tU7 param change: {:#04X} <= {:#04X}", addr, value);
-                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
-                            let obj = U8ControlVal {
-                                control,
-                                value,
-                                client_id: String::new(),
-                            };
-                            serde_json::to_string(&obj).unwrap()
-                        },
-                        0x40 => { // single-bit change
+                match message[5] {
+                    0x40 => { // single-bit change
+                        for i in 0..message.len()-9 {
                             let group: u16 = ((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F);
                             let bits: u8 = message[i + 8] & 0b0111;
                             let value: bool = (message[i + 8] & 0b1000) > 0;
-                            println!("\tBit change: {:#04X}:{:#05b} <= {}", group, bits, value);
-                            let Some(control) = BitControl::from_address((group, bits)) else { return };
+                            print!("\tBit change: {:#04X}:{:#05b} <= {}", group, bits, value);
+
+                            let Some(control) = BitControl::from_address((group, bits)) else {
+                                println!(" (Unknown)");
+                                return
+                            };
+                            println!(" ({:?})", control);
+
                             let obj = BitControlVal {
                                 control,
                                 value,
                                 client_id: String::new(),
                             };
-                            serde_json::to_string(&obj).unwrap()
-                        },
-                        0x00 => { // 8-bit parameter change
-                            if i % 2 == 1 {
-                                // Since each parameter is two bytes, we need to skip every other cycle
-                                continue;
-                            }
-                            let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16)/2;
-                            let value: u8 = (message[i + 8] << 4) | (message[i + 9] & 0x0F);
-                            println!("\tU8 param change: {:#04X} <= {:#04X}", addr, value);
 
-                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else { return };
+                            executor::block_on(broadcaster_ptr.broadcast(serde_json::to_string(&obj).unwrap().as_str()));
+                        }
+                    },
+                    0x10 => { // 7-bit parameter change
+                        for i in 0..message.len()-9 {
+                            let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16);
+                            let value: u8 = message[i + 8];
+                            print!("\tU7 param change: {:#04X} <= {:#04X}", addr, value);
+
+                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else {
+                                println!(" (Unknown)");
+                                return
+                            };
+                            println!(" ({:?})", control);
+
                             let obj = U8ControlVal {
                                 control,
                                 value,
                                 client_id: String::new(),
                             };
-                            serde_json::to_string(&obj).unwrap()
-                        },
-                        0x02 => { // Scene/library recall, reload all
-                            request_mixer_dump();
-                            String::new()
-                        },
-                        _ => String::new()
-                    };
 
-                    executor::block_on(broadcaster_ptr.broadcast(output.as_str()));
-                }
+                            executor::block_on(broadcaster_ptr.broadcast(serde_json::to_string(&obj).unwrap().as_str()));
+                        }
+                    },
+                    0x00 => { // 8-bit parameter change
+
+                        for i in 0..(message.len()-9)/2 {
+                            let addr: u16 = (((message[6] as u16) << 7) | ((message[7] as u16) & 0x7F)) + (i as u16);
+                            let value: u8 = (message[2*i + 8] << 4) | (message[2*i + 9] & 0x0F);
+                            print!("\tU8 param change: {:#04X} <= {:#04X}", addr, value);
+
+                            let Some(&control) = STATE_MAP.lock().unwrap().get_by_left(&addr) else {
+                                println!(" (Unknown)");
+                                return
+                            };
+                            println!(" ({:?})", control);
+
+                            let obj = U8ControlVal {
+                                control,
+                                value,
+                                client_id: String::new(),
+                            };
+
+                            executor::block_on(broadcaster_ptr.broadcast(serde_json::to_string(&obj).unwrap().as_str()));
+                        }
+                    },
+                    0x02 => { // Scene/library recall, reload all
+                        request_mixer_dump();
+                    },
+                    _ => ()
+                };
             }
         },
         (),
@@ -241,6 +297,8 @@ async fn main() -> std::io::Result<()> {
             .app_data(web::Data::from(Arc::clone(&broadcaster)))
             .service(update_u8_value)
             .service(update_bit_value)
+            .service(update_eff_param)
+            .service(recall_eff_type)
             .service(event_stream)
             .service(actix_files::Files::new("/", "./static").index_file("index.html"))
             .wrap(Logger::default())

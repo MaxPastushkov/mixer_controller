@@ -1,4 +1,4 @@
-use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus, Pan, DynSlot};
+use crate::controller::{Address, Channel, BusSend, EqChannel, EqBand, EqKnob, Bus, Pan, DynSlot, EffSlot};
 use crate::STATE_MAP;
 
 pub fn init_state_map() {
@@ -90,8 +90,8 @@ pub fn init_state_map() {
     let slots: [(u16, fn(EqChannel) -> DynSlot); 6] = [
         (0x2A6, DynSlot::P1), // Threshold
         (0x2BA, DynSlot::P2), // Attack
-        (0x2CE, DynSlot::P3), // Out Gain (C, E, C-H, C-S) / Range (G/D)
-        (0x2E2, DynSlot::P4), // Release (C, E, C-H, C-S) / Decay (G/D)
+        (0x2CE, DynSlot::P3), // Out Gain (C, E, C-H, C-S) / Range (G, D)
+        (0x2E2, DynSlot::P4), // Release (C, E, C-H, C-S) / Decay (G, D)
         (0x292, DynSlot::P5), // Knee (C, E) / Hold (G, D) / Width (C-H, C-S)
         (0x27E, DynSlot::P6)  // Ratio (C, E, C-H, C-S)
     ];
@@ -101,5 +101,37 @@ pub fn init_state_map() {
         for (base, slot) in slots {
             map.insert(base + i as u16, Address::DynParam(slot(channel)));
         }
+    }
+
+    let eff_params = [
+        EffSlot::P1H, EffSlot::P1L,
+        EffSlot::P2H, EffSlot::P2L,
+        EffSlot::P3H, EffSlot::P3L,
+        EffSlot::P4H, EffSlot::P4L,
+        EffSlot::P5H, EffSlot::P5L,
+        EffSlot::P6H, EffSlot::P6L,
+        EffSlot::P7H, EffSlot::P7L,
+        EffSlot::P8H, EffSlot::P8L,
+        EffSlot::P9H, EffSlot::P9L,
+        EffSlot::P10H, EffSlot::P10L,
+        EffSlot::P11H, EffSlot::P11L,
+        EffSlot::P12H, EffSlot::P12L,
+        EffSlot::P13H, EffSlot::P13L,
+        EffSlot::P14H, EffSlot::P14L,
+        EffSlot::P15H, EffSlot::P15L,
+        EffSlot::P16H, EffSlot::P16L,
+        EffSlot::P17H, EffSlot::P17L,
+        EffSlot::P18H, EffSlot::P18L,
+        EffSlot::P19H, EffSlot::P19L,
+        EffSlot::P20H, EffSlot::P20L,
+    ];
+
+    // Effect types (0-41) sit next to each other, before effect 1's parameter block
+    map.insert(0x2F6, Address::Eff1Type);
+    map.insert(0x2F7, Address::Eff2Type);
+
+    for (i, param) in eff_params.iter().enumerate() {
+        map.insert(0x2F8 + (i as u16), Address::Eff1Param(*param));
+        map.insert(0x320 + (i as u16), Address::Eff2Param(*param));
     }
 }
